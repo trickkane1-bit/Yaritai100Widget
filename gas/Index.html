@@ -12,6 +12,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Maru Gothic",system-ui,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
+button:disabled{opacity:.6}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 h2{font-size:22px;margin:0 0 14px;line-height:1.2}
 .wrap{max-width:720px;margin:0 auto}
@@ -124,10 +125,10 @@ h2{font-size:22px;margin:0 0 14px;line-height:1.2}
     <div class="chips" id="fSt"></div>
   </div>
   <ul class="list" id="list"></ul>
-  <form class="add" id="add">
+  <form class="add" id="add" onsubmit="return false">
     <input id="aTtl" placeholder="思いついたやりたいことを追加" aria-label="新しいやりたいこと" maxlength="80">
     <select id="aCat" aria-label="カテゴリ"></select>
-    <button class="btn" type="submit">追加</button>
+    <button class="btn" type="button" id="addBtn">追加</button>
   </form>
   <p class="save" id="save"></p>
 </div></section>
@@ -221,6 +222,7 @@ function burst() {
 }
 function call(fn, ...args) {
   $('save').textContent = '保存中…';
+  if (typeof google === 'undefined' || !google.script) { $('save').textContent = '保存できませんでした（通信機能が使えません）'; return; }
   google.script.run
     .withSuccessHandler(items => { S.items = items; if (!item(cur)) { const p = pool(); cur = p.length ? p[0].id : null; } renderAll(false); $('save').textContent = 'スプレッドシートに保存しました'; })
     .withFailureHandler(err => { $('save').textContent = '保存できませんでした：' + (err && err.message || err); })[fn](K, ...args);
@@ -249,13 +251,23 @@ $('eDel').addEventListener('click', () => {
   const b = $('eDel'); if (b.textContent !== '本当に削除') { b.textContent = '本当に削除'; return; }
   const gone = cur; S.items = S.items.filter(i => i.id !== cur); editing = false; const p = pool(); cur = p.length ? p[0].id : null; renderAll(true); call('apiDelete', gone);
 });
-$('add').addEventListener('submit', e => {
-  e.preventDefault(); const t = $('aTtl').value.trim(); if (!t || S.items.length >= 100) return;
-  const c = $('aCat').value; $('aTtl').value = '';
+function doAdd() {
+  const t = $('aTtl').value.trim();
+  if (!t) { $('save').textContent = '追加する内容を入力してください'; return; }
+  if (S.items.length >= 100) { $('save').textContent = '100個に達しています'; return; }
+  const c = $('aCat').value;
   const S0 = new Set(S.items.map(i => i.id));
-  google.script.run.withSuccessHandler(items => { S.items = items; const it = items.find(i => i.t === t && i.c === c && !S0.has(i.id)) || items[items.length - 1]; cur = it ? it.id : cur; remember(); renderAll(true); $('save').textContent = '追加しました'; })
-    .withFailureHandler(err => { $('save').textContent = '追加できませんでした'; }).apiAdd(K, t, c); $('card').scrollIntoView({behavior:'smooth', block:'center'});
-});
+  $('save').textContent = '追加中…';
+  $('addBtn').disabled = true;
+  try {
+    google.script.run
+      .withSuccessHandler(items => { $('addBtn').disabled = false; $('aTtl').value = ''; S.items = items; const it = items.find(i => i.t === t && i.c === c && !S0.has(i.id)) || items[items.length - 1]; cur = it ? it.id : cur; remember(); renderAll(true); $('save').textContent = '追加しました'; $('card').scrollIntoView({behavior:'smooth', block:'center'}); })
+      .withFailureHandler(err => { $('addBtn').disabled = false; $('save').textContent = '追加できませんでした：' + (err && err.message || err); })
+      .apiAdd(K, t, c);
+  } catch (err) { $('addBtn').disabled = false; $('save').textContent = '追加できませんでした（通信機能が使えません）：' + err; }
+}
+$('addBtn').addEventListener('click', doAdd);
+$('aTtl').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doAdd(); } });
 
 renderFilters(); renderAll(true);
 $('save').textContent = 'スプレッドシートと同期しています';
