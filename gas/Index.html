@@ -134,6 +134,7 @@ h2{font-size:22px;margin:0 0 14px;line-height:1.2}
 </div></section>
 
 <script>
+window.addEventListener('error', e => { const s = document.getElementById('save'); if (s) s.textContent = 'エラー：' + e.message; });
 {
 const CATS = {
   '旅':{n:'旅',col:'#2f7fd8',h:'行くならいつ頃？ 費用と時期を<b>1回だけ</b>調べてみる'},
@@ -252,6 +253,7 @@ $('eDel').addEventListener('click', () => {
   const gone = cur; S.items = S.items.filter(i => i.id !== cur); editing = false; const p = pool(); cur = p.length ? p[0].id : null; renderAll(true); call('apiDelete', gone);
 });
 function doAdd() {
+  $('save').textContent = '追加ボタンを受け付けました…';
   const t = $('aTtl').value.trim();
   if (!t) { $('save').textContent = '追加する内容を入力してください'; return; }
   if (S.items.length >= 100) { $('save').textContent = '100個に達しています'; return; }
@@ -270,7 +272,7 @@ $('addBtn').addEventListener('click', doAdd);
 $('aTtl').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doAdd(); } });
 
 renderFilters(); renderAll(true);
-$('save').textContent = 'スプレッドシートと同期しています';
+$('save').textContent = 'スプレッドシートと同期しています（画面 v3）';
 }
 </script>
 </body>
